@@ -1,0 +1,9 @@
+{
+  "best_iter": "iter_029",
+  "config_version": "iter_029_v464_honest_early_stop_copy_tail",
+  "git_tag": "v4.6.4-prod-baseline",
+  "git_commit": "0a66114",
+  "research_score": 82.578,
+  "hard_gates_all_pass": true,
+  "honest_hard_pass_42": "42/42"
+}

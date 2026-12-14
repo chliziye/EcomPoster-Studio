@@ -1,0 +1,26 @@
+# Stage 3: 基于可验证奖励的 GRPO 后训练 (RLVR)
+# 充分发挥 MI308X 192GB HBM 优势：单卡同时常驻 Actor + Ref LoRA + OCR/Fidelity 奖励器
+base_config: "configs/base_mi308x.yaml"
+
+experiment:
+  name: "stage3_ecom_grpo_rlvr"
+  stage: 3
+  resume_lora_from: "outputs/stage2_ecom_poster_sft/checkpoint-4000"
+  description: "零人工标注：利用 OCR 字符准确率 + 商品 Mask 保真度 + 防泄漏惩罚跑 GRPO，拉升一次交付通过率"
+
+grpo:
+  group_size: 8                    # 每组条件采样 8 张图算组内相对优势
+  num_inference_steps: 12          # 采样步数（Turbo 底座可降至 8 步）
+  kl_beta: 0.02                    # 对 Stage 2 参考策略的 KL 惩罚，防止画质崩坏
+  clip_eps: 0.2
+  learning_rate: 1.0e-5
+  prompts_per_step: 2              # 单卡每次 2 组 × 8 图 = 16 rollout
+  max_steps: 1000
+  save_every_steps: 100
+
+rewards:
+  ocr_weight: 0.40                 # 中文文案归一化编辑距离准确率 (1 - NED)
+  product_fidelity_weight: 0.35    # 商品 Mask 内 SSIM + 边缘一致性
+  layout_adherence_weight: 0.15    # 布局不越界/不遮挡
+  anti_leakage_weight: 0.10        # 惩罚字形草图底色残留在背景中
+  ocr_backend: "rapidocr"          # rapidocr | paddleocr | mock

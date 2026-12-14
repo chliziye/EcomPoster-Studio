@@ -1,0 +1,58 @@
+# Stage 1: 多参考实体绑定 + 结构草图接口对齐训练配置
+base_config: "configs/base_mi308x.yaml"
+
+experiment:
+  name: "stage1_entity_binding_alignment"
+  stage: 1
+  description: "在精选多主体 + 中文排版混合数据上对齐 In-Context 实体掩码绑定与反泄漏草图接口"
+
+model:
+  backbone: "z_image_6b"
+  trainable_mode: "lora"           # lora | full (MI308X 192GB 均支持)
+  lora:
+    rank: 64
+    alpha: 64
+    dropout: 0.05
+    # ZImageTransformer2DModel 真实线性层名（注意力 QKV/Out + SwiGLU FFN w1/w2/w3）
+    target_modules: ["to_q", "to_k", "to_v", "to_out.0", "w1", "w2", "w3"]
+  entity_binding:
+    mode: "soft"                   # none | hard | soft (Exp 2 消融核心开关)
+    bg_suppression_bias: 4.0       # 背景对商品参考的负偏置强度
+    boundary_feather_px: 8         # 商品边缘羽化带，允许自然光影反射与阴影
+  condition_schedule:
+    proxy_cutoff_t: 0.35           # 仅在 t in [0.35, 1.0] 高噪段强注入结构草图 (Exp 3 消融开关)
+    proxy_decay_mode: "cosine"     # hard | linear | cosine
+    product_ref_always_on: true    # 商品外观参考全程保留，保障高频 Logo 清晰
+
+data:
+  streaming: true
+  sources:
+    - name: "subjects200k"
+      repo_id: "Yuanshi/Subjects200K"
+      weight: 0.35
+      min_quality_score: 4.5
+    - name: "uno1m"
+      repo_id: "bytedance-research/UNO-1M"
+      weight: 0.35
+    - name: "anyword3m_zh"
+      repo_id: "stzhao/AnyWord-3M"
+      weight: 0.30
+      language: "zh"
+  target_samples: 60000
+
+training:
+  # MI308X 192GB 单卡可轻松跑 batch_size=8~16 (BF16)
+  per_device_batch_size: 8
+  gradient_accumulation_steps: 4   # 有效 Batch Size = 32 (单卡)
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  lr_scheduler: "cosine"
+  warmup_steps: 500
+  max_steps: 8000
+  save_every_steps: 1000
+  eval_every_steps: 1000
+  loss_weights:
+    flow_matching: 1.0
+    product_mask_fm: 2.0           # 商品区域加权，防止漂移
+    text_mask_fm: 1.5              # 中文文字框加权
+    product_edge_sobel: 0.3        # 高频边缘保真约束

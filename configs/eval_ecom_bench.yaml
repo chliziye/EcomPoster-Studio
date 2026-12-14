@@ -1,0 +1,20 @@
+# EcomRenderBench 4维量化评测 + 反事实泄漏诊断配置
+base_config: "configs/base_mi308x.yaml"
+
+evaluation:
+  benchmark_name: "EcomRenderBench-500"
+  manifest_path: "data/manifests/ecom_bench_500.jsonl"
+  output_dir: "outputs/eval_reports"
+  num_samples_per_case: 1
+  strict_pass_thresholds:
+    ocr_ned_min: 0.95              # 中文文案相似度 >= 95%
+    product_ssim_min: 0.85         # 商品 Mask 内 SSIM >= 0.85
+    max_shift_px: 3.0              # 商品像素漂移 <= 3px
+  counterfactual_leakage:
+    enable: true
+    # 反事实冲突色探针：只改变草图/白模颜色，不改文字要求，检测输出颜色是否被草图“带歪”
+    probe_colors_rgb:
+      - [0, 210, 210]              # 青色探针
+      - [220, 40, 140]             # 玫红探针
+    ideal_leakage_rate: 0.50       # 0.50 = 零泄漏；趋近 1.0 = 严重泄漏
+  ocr_backend: "rapidocr"

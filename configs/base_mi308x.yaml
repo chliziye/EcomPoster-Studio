@@ -1,0 +1,43 @@
+# MI308X (192GB HBM3 / ROCm 6.4 / gfx942) 基础硬件与路径配置
+hardware:
+  accelerator: "rocm"
+  gpu_model: "AMD Instinct MI308X"
+  vram_gb_per_gpu: 192
+  mixed_precision: "bf16"          # MI308X 原生 BF16，无需有损 4-bit 量化
+  attention_backend: "sdpa"        # 使用 PyTorch 原生 SDPA，禁用 CUDA-only xformers
+  enable_aotriton_experimental: true
+  gradient_checkpointing: true
+  distributed_backend: "nccl"      # ROCm 下自动映射为 RCCL
+  num_workers: 8
+  pin_memory: true
+
+paths:
+  project_root: "."
+  venv_python: "python3"
+  # Set ECOM_MODEL_ROOT / ECOM_DATA_ROOT / ECOM_OUTPUT_ROOT / ECOM_FONTS_DIR to point at fast local NVMe storage
+  hf_cache_dir: "./.cache/huggingface"
+  model_root: "./models"
+  data_root: "./data"
+  local_scratch_dir: "./scratch"
+  output_root: "./outputs"
+
+model:
+  backbone: "z_image_6b"           # 可选: z_image_6b | z_image_turbo_6b | flux2_klein_4b | qwen_image_2_1
+  model_id: "Tongyi-MAI/Z-Image"
+  resolution: [1024, 1024]
+  max_ref_images: 4                # 商品图 + 可选配饰/模特/Logo 参考
+  max_text_boxes: 12               # 单张海报最多支持的中文文案框数
+  in_context_fusion: true
+
+proxy:
+  font_paths:
+    - "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+    - "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
+  glyph_canvas_mode: "grayscale"   # grayscale | binary | randomized_contrast
+  anti_leakage_aug:
+    enable: true
+    color_jitter_prob: 0.7         # 随机扰动草图灰度/颜色，防颜色泄漏
+    stroke_jitter_px: 1
+    ref_bg_randomize_prob: 0.8     # 随机替换参考商品底色，防白底/背景抄袭
+
+seed: 42
